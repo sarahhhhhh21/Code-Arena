@@ -10,7 +10,10 @@ const create = async (req, res, next) => {
   try {
     const data = testCaseSchema.parse(req.body);
 
-    const testCase = await createTestCase(req.params.problemId, data);
+    const testCase = await createTestCase(
+      req.params.problemId,
+      data
+    );
 
     res.status(201).json({
       success: true,
@@ -24,7 +27,9 @@ const create = async (req, res, next) => {
 
 const getAll = async (req, res, next) => {
   try {
-    const testCases = await getProblemTestCases(req.params.problemId);
+    const testCases = await getProblemTestCases(
+      req.params.problemId
+    );
 
     res.status(200).json({
       success: true,

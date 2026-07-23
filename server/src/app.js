@@ -5,6 +5,7 @@ const authRoutes = require("./routes/auth.routes");
 const problemRoutes = require("./routes/problem.routes");
 const testCaseRoutes = require("./routes/testcase.routes");
 const errorHandler = require("./middleware/error.middleware");
+const submissionRoutes = require("./routes/submission.routes");
 
 const app = express();
 
@@ -21,7 +22,8 @@ app.get("/", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/problems", problemRoutes);
-
+app.use("/api/submissions", submissionRoutes);
 app.use(errorHandler);
 
 module.exports = app;
+

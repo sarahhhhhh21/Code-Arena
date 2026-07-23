@@ -14,6 +14,9 @@ const getProblemTestCases = async (problemId) => {
     where: {
       problemId,
     },
+    orderBy: {
+      createdAt: "asc",
+    },
   });
 };
 

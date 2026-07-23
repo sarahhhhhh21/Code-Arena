@@ -5,7 +5,7 @@ const testCaseSchema = z.object({
 
   expectedOutput: z.string().min(1),
 
-  isHidden: z.boolean(),
+  isHidden: z.boolean().optional(),
 });
 
 module.exports = {
