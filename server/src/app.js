@@ -1,25 +1,27 @@
 const express = require("express");
 const cors = require("cors");
-const helmet = require("helmet");
-const morgan = require("morgan");
-const cookieParser = require("cookie-parser");
+
+const authRoutes = require("./routes/auth.routes");
+const problemRoutes = require("./routes/problem.routes");
+const testCaseRoutes = require("./routes/testcase.routes");
+const errorHandler = require("./middleware/error.middleware");
 
 const app = express();
 
-// Middlewares
 app.use(cors());
-app.use(helmet());
-app.use(morgan("dev"));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
+app.use("/api/testcases", testCaseRoutes);
 
-// Health Check Route
-app.get("/api/health", (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "CodeForge AI Backend is running ",
-    });
+app.get("/", (req, res) => {
+  res.json({
+    success: true,
+    message: "CodeForge AI API Running ",
+  });
 });
+
+app.use("/api/auth", authRoutes);
+app.use("/api/problems", problemRoutes);
+
+app.use(errorHandler);
 
 module.exports = app;
