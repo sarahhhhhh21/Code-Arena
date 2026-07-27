@@ -61,7 +61,7 @@ const update = async (req, res, next) => {
       message: "Problem updated successfully",
       data: problem,
     });
-  } catch (error) {
+    } catch (error) {
     next(error);
   }
 };

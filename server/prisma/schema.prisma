@@ -56,14 +56,36 @@ model Submission {
   id          String           @id @default(cuid())
   language    Language
   code        String
+
   status      SubmissionStatus @default(PENDING)
+
   executionMs Int?
   memoryKB    Int?
+
   createdAt   DateTime         @default(now())
+
   userId      String
   problemId   String
-  problem     Problem          @relation(fields: [problemId], references: [id], onDelete: Cascade)
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  problem      Problem              @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  results      SubmissionResult[]
+}
+
+model SubmissionResult {
+  id             String      @id @default(cuid())
+
+  testCaseInput  String
+  expectedOutput String
+  actualOutput   String
+
+  passed         Boolean
+
+  executionMs    Int?
+
+  submissionId   String
+  submission     Submission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
 }
 
 enum Role {
@@ -79,6 +101,7 @@ enum Difficulty {
 
 enum SubmissionStatus {
   PENDING
+  RUNNING
   ACCEPTED
   WRONG_ANSWER
   COMPILATION_ERROR

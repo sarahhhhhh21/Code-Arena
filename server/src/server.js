@@ -1,3 +1,4 @@
+require("./workers/submission.worker");
 require("dotenv").config();
 
 const app = require("./app");

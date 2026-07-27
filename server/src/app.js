@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-
+const runRoutes = require("./routes/run.routes");
 const authRoutes = require("./routes/auth.routes");
 const problemRoutes = require("./routes/problem.routes");
 const testCaseRoutes = require("./routes/testcase.routes");
@@ -12,6 +12,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use("/api/testcases", testCaseRoutes);
+app.use("/api/run", runRoutes);
 
 app.get("/", (req, res) => {
   res.json({
