@@ -28,12 +28,7 @@ const getAllProblems = async () => {
 
 const getProblemBySlug = async (slug) => {
   const problem = await prisma.problem.findUnique({
-    where: {
-      slug,
-    },
-    include: {
-      testCases: true,
-    },
+    where: { slug },
   });
 
   if (!problem) {

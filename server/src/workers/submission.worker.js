@@ -1,7 +1,26 @@
 const { Worker } = require("bullmq");
 const redis = require("../config/redis");
 const prisma = require("../config/prisma");
+
 const executeJavaScript = require("../executors/javascript.executor");
+const executeCpp = require("../executors/cpp.executor");
+const executePython = require("../executors/python.executor");
+
+const executeCode = async (language, code, input) => {
+  switch (language) {
+    case "JAVASCRIPT":
+      return await executeJavaScript(code, input);
+
+    case "CPP":
+      return await executeCpp(code, input);
+
+    case "PYTHON":
+      return await executePython(code, input);
+
+    default:
+      throw new Error(`Unsupported language: ${language}`);
+  }
+};
 
 const worker = new Worker(
   "submissionQueue",
@@ -11,9 +30,7 @@ const worker = new Worker(
     const { submissionId } = job.data;
 
     const submission = await prisma.submission.findUnique({
-      where: {
-        id: submissionId,
-      },
+      where: { id: submissionId },
       include: {
         problem: {
           include: {
@@ -28,70 +45,83 @@ const worker = new Worker(
     }
 
     const testCases = submission.problem.testCases;
+    if (!testCases || testCases.length === 0) {
+      throw new Error("This problem has no configured test cases.");
+    }
 
-    let verdict = "ACCEPTED";
-
-    const startTime = Date.now();
-
-    // Delete old results if they exist
+    // Remove previous results if this job is retried.
     await prisma.submissionResult.deleteMany({
-      where: {
-        submissionId,
-      },
+      where: { submissionId },
     });
 
+    let verdict = "ACCEPTED";
+    const startTime = Date.now();
+
     for (const testCase of testCases) {
-      const result = await executeJavaScript(
+      const testStartTime = Date.now();
+
+      const result = await executeCode(
+        submission.language,
         submission.code,
-        testCase.input,
-        2000
+        testCase.input
       );
 
-      let passed = false;
+      const testExecutionMs = Date.now() - testStartTime;
+
       let actualOutput = "";
+      let passed = false;
 
       if (result.timedOut) {
-        verdict = "TIME_LIMIT_EXCEEDED";
-      } else if (result.error) {
-        verdict = result.error.includes("SyntaxError")
-          ? "COMPILATION_ERROR"
-          : "RUNTIME_ERROR";
-
-        actualOutput = result.error;
+         verdict = "TIME_LIMIT_EXCEEDED";
+         actualOutput = "Time limit exceeded";
+      } else if (result.compilationError) {
+          verdict = "COMPILATION_ERROR";
+          actualOutput = String(result.error || "Compilation failed");
+           console.log("Compilation Error:", result.error);
+      } else if (result.runtimeError || result.error) {
+         verdict = "RUNTIME_ERROR";
+         actualOutput = String(result.error || "Runtime error");
+         console.log("Runtime Error:", result.error);
       } else {
-        actualOutput = result.output.trim();
+        actualOutput = String(result.output || "").trim();
 
-        if (
-          actualOutput ===
-          testCase.expectedOutput.trim()
-        ) {
-          passed = true;
-        } else {
+        const expected = testCase.expectedOutput.trim();
+
+        passed = actualOutput === expected;
+
+        console.log("Input:", testCase.isHidden ? "[HIDDEN]" : testCase.input);
+        console.log("Expected:", testCase.isHidden ? "[HIDDEN]" : expected);
+        console.log("Actual:", testCase.isHidden ? "[HIDDEN]" : actualOutput);
+
+        if (!passed) {
           verdict = "WRONG_ANSWER";
         }
       }
 
-      await prisma.submissionResult.create({
-        data: {
-          submissionId,
+      // Save visible test-case evidence only.
+      // Never expose hidden test-case input or expected output to AI.
+      if (!testCase.isHidden) {
+        await prisma.submissionResult.create({
+          data: {
+            submissionId,
+            testCaseInput: testCase.input,
+            expectedOutput: testCase.expectedOutput,
+            actualOutput,
+            passed,
+            executionMs: testExecutionMs,
+          },
+        });
+      }
 
-          testCaseInput: testCase.input,
-          expectedOutput: testCase.expectedOutput,
-          actualOutput,
-
-          passed,
-        },
-      });
-
-      if (!passed) break;
+      if (verdict !== "ACCEPTED") {
+        break;
+      }
     }
 
     const executionMs = Date.now() - startTime;
 
     await prisma.submission.update({
-      where: {
-        id: submissionId,
-      },
+      where: { id: submissionId },
       data: {
         status: verdict,
         executionMs,
@@ -116,14 +146,11 @@ worker.on("failed", async (job, err) => {
 
   if (job?.data?.submissionId) {
     await prisma.submission.update({
-      where: {
-        id: job.data.submissionId,
-      },
-      data: {
-        status: "RUNTIME_ERROR",
-      },
+      where: { id: job.data.submissionId },
+      data: { status: "RUNTIME_ERROR" },
     });
   }
 });
 
 module.exports = worker;
+``

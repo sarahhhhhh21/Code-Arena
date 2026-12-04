@@ -1,8 +1,8 @@
+
 const prisma = require("../config/prisma");
 const submissionQueue = require("../queues/submission.queue");
 
 const createSubmission = async (userId, data) => {
-  // 1. Create submission in database
   const submission = await prisma.submission.create({
     data: {
       userId,
@@ -13,36 +13,43 @@ const createSubmission = async (userId, data) => {
     },
   });
 
-  // 2. Add only submissionId to queue
-  await submissionQueue.add("submission", {
-    submissionId: submission.id,
-  });
+  try {
+    await submissionQueue.add("submission", {
+      submissionId: submission.id,
+    });
+  } catch (error) {
+    await prisma.submission.update({
+      where: { id: submission.id },
+      data: { status: "RUNTIME_ERROR" },
+    });
+    throw error;
+  }
 
-  // 3. Return created submission
   return submission;
 };
 
-const getSubmission = async (id) => {
-  return await prisma.submission.findUnique({
-    where: {
-      id,
-    },
-    include: {
-      problem: true,
-    },
+const getSubmission = async (id, userId) => {
+  return prisma.submission.findFirst({
+    where: { id, userId },
+    include: { problem: true },
   });
 };
 
 const getUserSubmissions = async (userId) => {
-  return await prisma.submission.findMany({
-    where: {
-      userId,
-    },
+  return prisma.submission.findMany({
+    where: { userId },
+    include: { problem: true },
+    orderBy: { createdAt: "desc" },
+  });
+};
+
+// Fetch submission data for AI analysis
+const getSubmissionForAnalysis = async (id, userId) => {
+  return prisma.submission.findFirst({
+    where: { id, userId },
     include: {
       problem: true,
-    },
-    orderBy: {
-      createdAt: "desc",
+      results: true,
     },
   });
 };
@@ -51,4 +58,5 @@ module.exports = {
   createSubmission,
   getSubmission,
   getUserSubmissions,
+  getSubmissionForAnalysis,
 };
